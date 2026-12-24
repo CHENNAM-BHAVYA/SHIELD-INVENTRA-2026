@@ -1,0 +1,31 @@
+flowchart TD
+    Start["User chooses Activate SOS"]
+    Confirm["Review and explicitly confirm SOS"]
+    Consent["Collect optional one-time location consent<br/>and separate notification-location opt-in"]
+    Persist["Create minimal local queue item<br/>with stable owner key and UUID idempotency key"]
+    Online{"Online and authenticated?"}
+    Pending["Keep PENDING in IndexedDB<br/>not yet a server incident"]
+    Reconnect["Dashboard reconnects or user signs in<br/>while the page is open"]
+    Submit["Submit to FastAPI with the same idempotency key"]
+    Validate["Validate user role, payload, consent,<br/>active incident rule, and idempotency"]
+    Incident["Create ACTIVE incident and SOS timeline event"]
+    Simulate["Create DEMO/SIMULATED notification attempts<br/>No delivery is performed"]
+    Evidence["Optional owner upload to private evidence vault<br/>Record metadata and initial SHA-256"]
+    Verify["Owner requests SHA-256 verification<br/>INTACT / TAMPERED / MISSING"]
+    Timeline["Review persisted incident timeline<br/>and owner-only related history"]
+    EndState{"Owner cancels or<br/>owner / assigned responder resolves?"}
+    Cancel["Record SOS_CANCELLED<br/>status CANCELLED"]
+    Resolve["Record INCIDENT_RESOLVED<br/>status RESOLVED"]
+    Done["Incident remains in authorized history"]
+    StorageError["If IndexedDB cannot store the request:<br/>report not sent and not queued"]
+    Retry["Transient sync retry is bounded<br/>and reuses the same key"]
+
+    Start --> Confirm --> Consent --> Persist --> Online
+    Persist -. "Storage failure" .-> StorageError
+    Online -- "No" --> Pending --> Reconnect --> Submit
+    Online -- "Yes" --> Submit
+    Submit --> Validate --> Incident --> Simulate --> Evidence --> Verify --> Timeline --> EndState
+    EndState -- "Cancel" --> Cancel --> Done
+    EndState -- "Resolve" --> Resolve --> Done
+    Submit -. "Temporary network/server failure" .-> Retry
+    Retry --> Pending

@@ -1,0 +1,49 @@
+flowchart LR
+    User[User]
+
+    subgraph Browser["Browser / device boundary"]
+        Frontend["Responsive frontend / PWA<br/>HTML, CSS, JavaScript"]
+        Queue[("IndexedDB<br/>offline SOS queue")]
+        Worker["Service worker<br/>static shell cache only"]
+        Frontend <--> Queue
+        Worker -->|"Caches shell assets"| Frontend
+        Worker -. "Never caches /api responses" .-> Backend
+    end
+
+    subgraph Server["SHIELD server boundary"]
+        Backend["FastAPI backend"]
+        Auth["Authentication<br/>JWT + RBAC"]
+        Incidents["Incident management<br/>SOS, assignment, timeline"]
+        Assessment["Distress assessment<br/>rule-based, advisory"]
+        Contacts["Owner contact management"]
+        Notifications["Notification simulator<br/>SIMULATED records only"]
+        Evidence["Owner-only evidence vault"]
+        Hash["SHA-256 verification"]
+        Database[("SQLite<br/>accounts, incidents, events,<br/>assessments, contacts, metadata")]
+        Files[("Private evidence files<br/>outside static directory")]
+
+        Backend --> Auth
+        Backend --> Incidents
+        Backend --> Assessment
+        Backend --> Contacts
+        Incidents --> Notifications
+        Evidence --> Hash
+        Auth --> Database
+        Incidents --> Database
+        Assessment --> Database
+        Contacts --> Database
+        Notifications --> Database
+        Evidence --> Database
+        Evidence --> Files
+        Hash --> Files
+        Hash --> Database
+    end
+
+    User --> Frontend
+    Frontend <-->|"Same-origin HTTPS/API requests<br/>when online"| Backend
+    Queue -->|"Reconnect + valid sign-in:<br/>foreground sync, same idempotency key"| Backend
+
+    classDef local fill:#eaf3ff,stroke:#37699b,color:#13243a
+    classDef server fill:#eef8ee,stroke:#49834b,color:#18351a
+    class Frontend,Queue,Worker local
+    class Backend,Auth,Incidents,Assessment,Contacts,Notifications,Evidence,Hash,Database,Files server

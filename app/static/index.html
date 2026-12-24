@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07111f">
+    <meta name="description" content="SHIELD is a privacy-conscious personal safety and digital evidence protection prototype.">
+    <title>SHIELD | Safety dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/offline-queue.js" defer></script>
+    <script src="/static/safety-timer.js" defer></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <dialog id="auth-dialog" class="auth-dialog">
+      <button class="dialog-close" id="auth-close" type="button" aria-label="Close">×</button>
+      <div class="auth-tabs">
+        <button id="login-tab" class="auth-tab active" type="button">Log in</button>
+        <button id="register-tab" class="auth-tab" type="button">Register</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <h2>Welcome back</h2>
+        <label>Email<input id="login-email" type="email" autocomplete="email" required></label>
+        <label>Password<span class="password-row"><input id="login-password" type="password" autocomplete="current-password" required><button class="show-password" type="button" data-target="login-password">Show</button></span></label>
+        <p id="login-error" class="auth-error" role="alert"></p>
+        <button class="primary-button" type="submit">Log in</button>
+      </form>
+      <form id="register-form" class="auth-form hidden">
+        <h2>Create an account</h2>
+        <label>Full name<input id="register-name" type="text" autocomplete="name" minlength="2" maxlength="120" required></label>
+        <label>Email<input id="register-email" type="email" autocomplete="email" required></label>
+        <label>Password<span class="password-row"><input id="register-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><button class="show-password" type="button" data-target="register-password">Show</button></span></label>
+        <label>Confirm password<input id="register-confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+        <p class="password-help">Use 12+ characters with uppercase, lowercase, and a digit.</p>
+        <p id="register-error" class="auth-error" role="alert"></p>
+        <button class="primary-button" type="submit">Register</button>
+      </form>
+    </dialog>
+    <dialog id="sos-dialog" class="auth-dialog" aria-labelledby="sos-dialog-title">
+      <button class="dialog-close" id="sos-close" type="button" aria-label="Close">×</button>
+      <h2 id="sos-dialog-title">Confirm SOS activation</h2>
+      <p>This creates a private incident in SHIELD and records a DEMO/SIMULATED notification only. It will not contact emergency services or anyone else.</p>
+      <label class="incident-label">Description (optional)<textarea id="sos-description" maxlength="2000" rows="3"></textarea></label>
+      <div class="location-choice">
+        <p><strong>Optional location sharing</strong><br>Only request location if you choose to. Coordinates are stored only if you grant browser permission and opt in.</p>
+        <button id="share-location-button" class="secondary-button" type="button">Request my location</button>
+        <button id="clear-location-button" class="secondary-button hidden" type="button">Remove shared location</button>
+        <p id="location-status" class="password-help" aria-live="polite">Location will not be shared.</p>
+        <label class="consent-option"><input id="include-location-notifications" type="checkbox" disabled> Separately allow the one-time location to be included in simulated DEMO notifications to my saved contacts.</label>
+      </div>
+      <p id="sos-error" class="auth-error" role="alert"></p>
+      <button id="confirm-sos-button" class="primary-button" type="button">Confirm and activate SOS</button>
+    </dialog>
+    <dialog id="cancel-dialog" class="auth-dialog" aria-labelledby="cancel-dialog-title">
+      <button class="dialog-close" id="cancel-close" type="button" aria-label="Close">×</button>
+      <h2 id="cancel-dialog-title">Cancel this SOS?</h2>
+      <p>Cancellation will be recorded in the incident timeline. This does not send or withdraw any real-world alert.</p>
+      <label class="incident-label">Reason (optional)<textarea id="cancel-reason" maxlength="500" rows="3"></textarea></label>
+      <p id="cancel-error" class="auth-error" role="alert"></p>
+      <button id="confirm-cancel-button" class="primary-button" type="button">Confirm cancellation</button>
+    </dialog>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#overview" aria-label="SHIELD home">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span><strong>SHIELD</strong><small>PERSONAL SAFETY</small></span>
+        </a>
+        <p class="nav-label">WORKSPACE</p>
+        <nav class="navigation" id="main-navigation">
+          <a class="nav-link active" href="#overview" aria-label="Overview" title="Overview" aria-current="location">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="nav-text">Overview</span>
+          </a>
+          <a class="nav-link" href="#emergency" aria-label="Emergency assistance" title="Emergency assistance">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19.5 6v5.2c0 4.6-3.1 7.8-7.5 9.8-4.4-2-7.5-5.2-7.5-9.8V6L12 3Z"/><path d="M12 8v7M8.5 11.5h7"/></svg><span class="nav-text">Emergency assistance</span>
+          </a>
+          <a class="nav-link" href="#safety-timer" aria-label="Safety check-in" title="Safety check-in">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.2"/><path d="M12 8v5l3.2 2M9 2.8h6M12 2.8v2"/></svg><span class="nav-text">Safety check-in</span>
+          </a>
+          <a class="nav-link" href="#contacts" aria-label="Trusted contacts" title="Trusted contacts">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5v-1.2a5.5 5.5 0 0 1 11 0v1.2M16 5.2a3.2 3.2 0 0 1 0 6.1M17 14.2a5.2 5.2 0 0 1 3.5 4.9v.4"/></svg><span class="nav-text">Trusted contacts</span>
+          </a>
+          <a class="nav-link" href="#assessment" aria-label="Risk assessment" title="Risk assessment">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21"/></svg><span class="nav-text">Risk assessment</span>
+          </a>
+          <a class="nav-link" href="#incidents" aria-label="Incident history" title="Incident history">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span class="nav-text">Incident history</span>
+          </a>
+          <a class="nav-link" href="#evidence" aria-label="Evidence vault" title="Evidence vault">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/></svg><span class="nav-text">Evidence vault</span>
+          </a>
+          <a class="nav-link" href="#offline-sync" aria-label="Offline synchronization" title="Offline synchronization">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-2.5-2.5M17 17H6l2.5 2.5"/><path d="M18 7a7 7 0 0 1 1 8M6 17a7 7 0 0 1-1-8"/></svg><span class="nav-text">Offline &amp; sync</span>
+          </a>
+          <a class="nav-link" href="#privacy-center" aria-label="Privacy center" title="Privacy center">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19.5 6v5.2c0 4.6-3.1 7.8-7.5 9.8-4.4-2-7.5-5.2-7.5-9.8V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-text">Privacy center</span>
+          </a>
+          <a class="nav-link" href="#settings" aria-label="Account settings" title="Account settings">
+            <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span class="nav-text">Settings</span>
+          </a>
+        </nav>
+      <button id="sidebar-logout" class="nav-link nav-logout hidden" type="button" aria-label="Log out" title="Log out">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M14 8l4 4-4 4M18 12H9"/></svg><span class="nav-text">Logout</span>
+      </button>
+        <div class="sidebar-note">
+          <span class="note-icon" aria-hidden="true">i</span>
+          <p><strong>Prototype mode</strong><br>No real alerts are sent. Evidence files stay in the private vault.</p>
+        </div>
+        <div class="sidebar-footer">SHIELD <span>·</span> FOUNDATION 0.3</div>
+      </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation"></button>
+
+      <main class="main-content" id="overview">
+        <header class="topbar">
+        <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="main-navigation" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+          <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">S</span><strong>SHIELD</strong></div>
+          <div class="topbar-right">
+            <div class="connection"><span class="status-dot" aria-hidden="true"></span><span id="connection-status">Checking connection</span></div>
+          <div class="account" id="account-settings" aria-label="Guest account, not signed in" tabindex="-1">
+              <span class="avatar" aria-hidden="true">G</span>
+              <span class="account-copy"><strong>Guest session</strong><small>Not signed in</small></span>
+              <button class="auth-button" id="auth-open" type="button">Sign in</button>
+              <button class="auth-button hidden" id="logout-button" type="button">Logout</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="page-content">
+          <section class="welcome">
+            <div>
+              <p class="eyebrow">PERSONAL SAFETY WORKSPACE</p>
+              <p id="welcome-user" class="welcome-user">Welcome to your safety workspace</p>
+              <h1>Your safety, with privacy at the center.</h1>
+              <p class="intro">A secure foundation for managing personal safety information and digital evidence.</p>
+            </div>
+            <span class="prototype-pill"><span aria-hidden="true">●</span> Prototype · Simulated alerts only</span>
+          </section>
+
+          <section class="notice" aria-label="Prototype limitation">
+            <span class="notice-icon" aria-hidden="true">!</span>
+            <p><strong>Hackathon demo.</strong> SOS incidents are recorded in this application, but notifications are simulated only. SHIELD does not contact emergency services or send real alerts.</p>
+          </section>
+
+          <section class="section-block dashboard-overview" aria-labelledby="dashboard-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR INCIDENTS</p><h2 id="dashboard-title">Dashboard overview</h2></div>
+              <span class="status-tag" id="dashboard-scope">PRIVATE TO YOUR ACCOUNT</span>
+            </div>
+            <p id="dashboard-scope-note" class="dashboard-scope-note" role="status">Sign in to load incident metrics from your authorized records.</p>
+            <div id="dashboard-metrics" class="dashboard-metrics" aria-busy="true">
+              <article class="dashboard-metric"><span>Total incidents</span><strong id="metric-total">—</strong></article>
+              <article class="dashboard-metric"><span>Active</span><strong id="metric-active">—</strong></article>
+              <article class="dashboard-metric"><span>Cancelled</span><strong id="metric-cancelled">—</strong></article>
+              <article class="dashboard-metric"><span>Resolved</span><strong id="metric-resolved">—</strong></article>
+            </div>
+            <div class="dashboard-lower-grid">
+              <article class="dashboard-panel">
+                <h3>Latest incident activity</h3>
+                <div id="dashboard-latest-activity" class="dashboard-latest-activity" aria-live="polite">Waiting for your incident data.</div>
+              </article>
+              <article class="dashboard-panel">
+                <h3>Offline synchronization</h3>
+                <p id="dashboard-connectivity">Checking connection</p>
+                <div class="dashboard-sync-metrics">
+                  <span>Pending / syncing <strong id="dashboard-queue-pending">—</strong></span>
+                  <span>Server-confirmed <strong id="dashboard-queue-synced">—</strong></span>
+                  <span>Failed <strong id="dashboard-queue-failed">—</strong></span>
+                </div>
+                <p class="dashboard-help">Queued actions are local requests, not server incidents or delivered alerts.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="section-block" id="emergency">
+            <div class="section-heading">
+              <div><p class="eyebrow">BE READY</p><h2>Emergency assistance</h2></div>
+              <span class="status-tag">SIMULATOR ONLY</span>
+            </div>
+            <article class="feature-card emergency-card sos-card">
+              <div class="feature-icon emergency-icon" aria-hidden="true">＋</div>
+              <div class="feature-copy sos-copy">
+                <h3>Discreet SOS</h3>
+                <p>Activation requires confirmation. This demo records an incident and a simulated notification, not a real emergency call.</p>
+                <p id="incident-feedback" class="incident-feedback" role="status" aria-live="polite">Sign in to manage your incidents.</p>
+              </div>
+              <button id="open-sos-button" class="sos-button" type="button" disabled>Activate SOS</button>
+            </article>
+            <article id="active-incident-panel" class="active-incident hidden" aria-live="polite"></article>
+          </section>
+
+          <section class="section-block safety-timer-section" id="safety-timer" aria-labelledby="safety-timer-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">USER-CONTROLLED REMINDER</p><h2 id="safety-timer-title">Safety check-in timer</h2></div>
+              <span class="status-tag">NO AUTOMATIC ALERTS</span>
+            </div>
+            <article class="safety-timer-card">
+              <p class="assessment-disclaimer"><strong>Your choice, your control.</strong> When time expires, SHIELD only displays a reminder. It never assumes an emergency or contacts anyone. Timer state is kept in this browser session for your account; it is not sent to the server.</p>
+              <div class="safety-timer-form">
+                <label for="safety-timer-duration">Check-in duration
+                  <select id="safety-timer-duration" disabled>
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="45">45 minutes</option>
+                    <option value="60">60 minutes</option>
+                  </select>
+                </label>
+                <label for="safety-timer-description">Destination or journey (optional)
+                  <input id="safety-timer-description" type="text" maxlength="200" autocomplete="off" placeholder="For example, walking home" disabled>
+                </label>
+                <button id="safety-timer-start" class="primary-button" type="button" disabled>Start check-in</button>
+              </div>
+              <div class="safety-timer-status">
+                <div class="timer-display">
+                  <span class="timer-label">Time remaining</span>
+                  <strong id="safety-timer-remaining" aria-live="off">--:--</strong>
+                </div>
+                <p id="safety-timer-journey" class="timer-journey hidden"></p>
+              </div>
+              <p id="safety-timer-feedback" class="timer-feedback" role="status" aria-live="polite">Sign in as a user to start a private check-in.</p>
+              <div class="safety-timer-actions">
+                <button id="safety-timer-pause" class="secondary-button hidden" type="button" disabled>Pause timer</button>
+                <button id="safety-timer-safe" class="secondary-button hidden" type="button" disabled>I’m safe — complete check-in</button>
+                <button id="safety-timer-cancel" class="secondary-button hidden" type="button" disabled>Cancel check-in</button>
+                <button id="safety-timer-sos" class="sos-button hidden" type="button" disabled>Choose SOS…</button>
+              </div>
+            </article>
+          </section>
+
+          <section class="section-block offline-section" id="offline-sync">
+            <div class="section-heading">
+              <div><p class="eyebrow">DEVICE-LOCAL QUEUE</p><h2>Offline &amp; sync</h2></div>
+              <span class="status-tag" id="offline-connection-status">Checking connection</span>
+            </div>
+            <article class="offline-card">
+              <p class="assessment-disclaimer"><strong>Offline limits.</strong> Only SOS requests you explicitly confirm can be queued. A queued request is not yet a server incident and is not delivered to anyone. Synchronization requires a connection and authentication; notifications remain DEMO/SIMULATED. SHIELD cannot guarantee emergency delivery.</p>
+              <div class="offline-metrics" aria-label="Offline action counts">
+                <div><strong id="offline-pending-count">—</strong><span>Pending</span></div>
+                <div><strong id="offline-syncing-count">—</strong><span>Syncing</span></div>
+                <div><strong id="offline-synced-count">—</strong><span>Server confirmed</span></div>
+                <div><strong id="offline-failed-count">—</strong><span>Failed</span></div>
+                <div><strong id="offline-cancelled-count">—</strong><span>Cancelled locally</span></div>
+                <div><strong id="offline-last-sync">—</strong><span>Last synchronization</span></div>
+              </div>
+              <p id="offline-sync-feedback" class="offline-feedback" role="status" aria-live="polite"></p>
+              <p id="offline-auth-prompt" class="offline-auth-prompt hidden" role="status">Sign in with the account that created a queued action to review and synchronize it.</p>
+              <div class="offline-controls">
+                <button id="offline-sync-now" class="primary-button" type="button" disabled>Sync now</button>
+                <button id="offline-sign-in" class="secondary-button hidden" type="button">Sign in to sync</button>
+              </div>
+              <p id="offline-storage-error" class="auth-error" role="alert"></p>
+              <div id="offline-queue-list" class="offline-queue-list" aria-live="polite">
+                <p>Sign in as a user to view actions queued for your account.</p>
+              </div>
+            </article>
+          </section>
+
+          <section class="section-block contacts-section" id="contacts">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR CHOICES</p><h2>Trusted contacts</h2></div>
+              <span class="status-tag">PRIVATE TO YOUR ACCOUNT</span>
+            </div>
+            <article class="contacts-card">
+              <p class="assessment-disclaimer"><strong>Simulator only.</strong> Saved destinations are never contacted by SHIELD. A verification code is displayed only in this simulator; no email or SMS is sent, and this does not prove access to the real destination. Contact details are private to your account.</p>
+              <form id="contact-form" class="contact-form">
+                <label>Name<input id="contact-name" type="text" minlength="2" maxlength="120" autocomplete="off" required disabled></label>
+                <label>Relationship (optional)<input id="contact-relationship" type="text" maxlength="80" autocomplete="off" disabled></label>
+                <label>Channel<select id="contact-channel" disabled><option value="SMS">SMS (simulated)</option><option value="WHATSAPP">WhatsApp (simulated)</option><option value="EMAIL">Email (simulated)</option></select></label>
+                <label id="contact-destination-label">Phone number<input id="contact-destination" type="tel" maxlength="320" placeholder="+14155550123" autocomplete="off" required disabled></label>
+                <p id="contact-error" class="auth-error" role="alert"></p>
+                <div class="contact-form-actions">
+                  <button id="contact-submit" class="primary-button" type="submit" disabled>Add contact</button>
+                  <button id="contact-edit-cancel" class="secondary-button hidden" type="button" disabled>Cancel edit</button>
+                </div>
+              </form>
+              <div id="contact-list" class="contact-list" aria-live="polite"><p>Sign in as a user to manage private contacts.</p></div>
+            </article>
+          </section>
+
+          <section class="section-block assessment-section" id="assessment">
+            <div class="section-heading">
+              <div><p class="eyebrow">USER-CONTROLLED ADVISORY</p><h2>Risk assessment</h2></div>
+              <span class="status-tag">ADVISORY · RULE-BASED</span>
+            </div>
+            <article class="assessment-card">
+              <p class="assessment-disclaimer"><strong>Advisory only.</strong> This rule-based prototype is not a validated medical, security, or predictive AI system. It does not replace your judgment or emergency services and never activates SOS for you. The manual SOS control above remains independent of the assessment result.</p>
+              <fieldset id="assessment-signals" class="assessment-options" disabled>
+                <legend>What are you experiencing right now?</legend>
+                <label><input id="signal-feeling-unsafe" type="checkbox"> I feel unsafe</label>
+                <label><input id="signal-followed" type="checkbox"> I think someone is following me</label>
+                <label><input id="signal-repeated-contact" type="checkbox"> Unwanted repeated contact</label>
+                <label><input id="signal-unusual" type="checkbox"> An unusual situation</label>
+                <label><input id="signal-journey" type="checkbox"> My journey changed unexpectedly</label>
+              </fieldset>
+              <p id="assessment-error" class="auth-error" role="alert"></p>
+              <button id="submit-assessment-button" class="primary-button" type="button" disabled>Submit assessment</button>
+              <div id="assessment-result" class="assessment-result" aria-live="polite">
+                <p>Sign in as a user to submit and review your private assessments.</p>
+              </div>
+              <div class="assessment-history-block">
+                <h3>Assessment history</h3>
+                <div id="assessment-history" class="assessment-history" aria-live="polite"></div>
+              </div>
+            </article>
+          </section>
+
+          <div class="content-grid">
+            <section class="section-block" id="incidents">
+              <div class="section-heading">
+                <div><p class="eyebrow">YOUR RECORDS</p><h2>Incident history</h2></div>
+                <span class="status-tag">PRIVATE HISTORY</span>
+              </div>
+              <div class="incident-history-controls">
+                <label>Search reference<input id="incident-search" type="search" maxlength="36" placeholder="Enter incident reference" autocomplete="off"></label>
+                <label>Filter status
+                  <select id="incident-status-filter">
+                    <option value="ALL">All statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="CANCELLED">Cancelled</option>
+                    <option value="RESOLVED">Resolved</option>
+                    <option value="DRAFT">Draft</option>
+                  </select>
+                </label>
+                <label>Sort
+                  <select id="incident-sort">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                  </select>
+                </label>
+                <button id="incident-refresh" class="secondary-button" type="button">Refresh</button>
+              </div>
+                <div id="incident-history" class="incident-history" aria-live="polite">
+                  <article class="feature-card compact-card">
+                    <div class="feature-icon blue-icon" aria-hidden="true">◷</div>
+                    <div class="feature-copy"><h3>Sign in to view your history</h3><p>Your incident history is private to your account.</p></div>
+                  </article>
+                </div>
+            </section>
+            <section class="section-block" id="evidence">
+              <div class="section-heading">
+                <div><p class="eyebrow">PRIVATE BY DESIGN</p><h2>Evidence vault</h2></div>
+                <span class="status-tag">OWNER-ONLY PRIVATE FILES</span>
+              </div>
+              <article class="feature-card compact-card">
+                <div class="feature-icon violet-icon" aria-hidden="true">▤</div>
+                <div class="feature-copy">
+                  <h3>Evidence stays with its incident</h3>
+                  <p>Open your incident details to upload, verify, or download private files. A matching SHA-256 checksum does not prove authenticity or legal admissibility.</p>
+                </div>
+              </article>
+            </section>
+          </div>
+
+          <section class="section-block privacy-section" id="privacy-center" aria-labelledby="privacy-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR DATA, YOUR CHOICES</p><h2 id="privacy-title">Privacy center</h2></div>
+              <span class="status-tag">PRIVACY BY DESIGN</span>
+            </div>
+            <div class="privacy-grid">
+              <article class="privacy-card"><span class="privacy-icon" aria-hidden="true">01</span><h3>Access is scoped</h3><p>Owners control their incidents, contacts, and evidence. Responders see only incidents explicitly assigned to them.</p></article>
+              <article class="privacy-card"><span class="privacy-icon" aria-hidden="true">02</span><h3>Location is optional</h3><p>Location is requested only by your action and shared only with browser permission and explicit consent.</p></article>
+              <article class="privacy-card"><span class="privacy-icon" aria-hidden="true">03</span><h3>Local queue limits</h3><p>Confirmed offline requests stay in this browser until synchronization. Queue storage is not encrypted at rest and is not an alert.</p></article>
+              <article class="privacy-card"><span class="privacy-icon" aria-hidden="true">04</span><h3>Simulation only</h3><p>SHIELD sends no real notifications or emergency-service requests. Contact verification and notification records are simulated.</p></article>
+            </div>
+          </section>
+
+          <section class="section-block settings-section" id="settings" aria-labelledby="settings-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">ACCOUNT CONTROLS</p><h2 id="settings-title">Settings</h2></div>
+              <span class="status-tag">AUTHENTICATED CHANGES</span>
+            </div>
+            <article class="settings-card">
+              <form id="profile-form" class="settings-form">
+                <div class="settings-form-heading"><h3>Profile</h3><p>Update the name shown in your signed-in workspace.</p></div>
+                <label for="profile-name">Full name<input id="profile-name" type="text" minlength="2" maxlength="120" autocomplete="name" required disabled></label>
+                <p id="profile-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+                <button id="profile-save" class="primary-button" type="submit" disabled>Save profile</button>
+              </form>
+              <form id="password-form" class="settings-form">
+                <div class="settings-form-heading"><h3>Change password</h3><p>Use at least 12 characters with uppercase, lowercase, and a digit. Changing it signs out existing sessions.</p></div>
+                <label for="current-password">Current password<input id="current-password" type="password" autocomplete="current-password" minlength="1" maxlength="128" required disabled></label>
+                <label for="new-password">New password<input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled></label>
+                <label for="confirm-new-password">Confirm new password<input id="confirm-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled></label>
+                <p id="password-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+                <button id="password-save" class="secondary-button" type="submit" disabled>Change password</button>
+              </form>
+            </article>
+          </section>
+
+          <footer class="page-footer">
+            <span>Designed for privacy. Built as a hackathon prototype.</span>
+            <span>Demo data only <span class="footer-separator">·</span> No emergency-service connection</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
